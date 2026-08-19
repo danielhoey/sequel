@@ -6,7 +6,7 @@ VERS = lambda do
   require File.expand_path("../lib/sequel/version", __FILE__)
   Sequel.version
 end
-CLEAN.include ["sequel-*.gem", "rdoc", "coverage", "www/public/*.html", "www/public/rdoc*", "spec/bin-sequel-*"]
+CLEAN.include ["sequel-*.gem", "rdoc", "coverage", "www/public/*.html", "www/public/rdoc*", "www/public/doc*", "spec/bin-sequel-*"]
 
 # Gem Packaging
 
@@ -52,7 +52,7 @@ task :rdoc do
 end
 
 desc "Generate all rdoc for Sequel website"
-task :website_rdoc=>[:website_rdoc_main, :website_rdoc_adapters, :website_rdoc_plugins]
+task :website_rdoc=>[:website_rdoc_main, :website_rdoc_adapters, :website_rdoc_plugins, :website_rdoc_styled]
 
 desc "Generate rdoc for core/model for Sequel website"
 task :website_rdoc_main do
@@ -80,6 +80,11 @@ task :website_rdoc_plugins do
     Dir["lib/sequel/{extensions,plugins}/**/*.rb"] +
     Dir["doc/{advanced_associations,association_basics,core_extensions,reflection,schema_modification}.rdoc"]
   )
+end
+
+desc "Generate copies of the rdoc pages linked from the website, styled to match it"
+task :website_rdoc_styled=>:website do
+  sh %{#{FileUtils::RUBY} www/style_rdoc.rb}
 end
 
 ### Specs
