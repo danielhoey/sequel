@@ -62,7 +62,7 @@ task :website_rdoc_main do
     Dir["lib/sequel/*.rb"] +
     Dir["lib/sequel/{connection_pool,dataset,database,model}/*.rb"] +
     ["lib/sequel/extensions/migration.rb"] +
-    Dir["doc/*.rdoc"] + 
+    Dir["doc/*.rdoc"] +
     Dir["doc/release_notes/*.txt"]
   )
 end
@@ -83,7 +83,7 @@ task :website_rdoc_plugins do
 end
 
 desc "Generate copies of the rdoc pages linked from the website, styled to match it"
-task :website_rdoc_styled=>:website do
+task :website_guides=>:website do
   sh %{#{FileUtils::RUBY} www/style_rdoc.rb}
 end
 
