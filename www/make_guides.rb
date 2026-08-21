@@ -4,20 +4,37 @@
 
 require 'fileutils'
 require 'pathname'
-require 'set'
 
 ROOT = File.expand_path('..', File.dirname(File.absolute_path(__FILE__)))
 RDOC_FILE_DIR = 'rdoc/files'
 STYLESHEETS = %w'/css/application.css /css/rdoc.css'.freeze
+Dir.chdir(File.join(ROOT, 'www/public'))
 
-def update_relative_link(url, rdoc_dir, rdoc_pages)
+class Guide
+  attr_reader :rdoc_path, :source_path, :target_path
+
+  def self.all
+    ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort].map{|path| new(path)}
+  end
+
+  def initialize(rdoc_path)
+    @rdoc_path = rdoc_path
+    @source_path = File.join(RDOC_FILE_DIR, rdoc_path.sub(/\.rdoc\z/, '_rdoc.html'))
+    @target_path = rdoc_path.sub(/\.rdoc\z/, '.html')
+
+    raise "#{@source_path} does not exist, so rdoc did not generate a page for #{@rdoc_path}" unless File.file?(@source_path)
+  end
+end
+
+def update_relative_link(url, rdoc_dir, guides_by_source)
   return url if url.empty? || url.start_with?('#', '/') || url =~ /\A[a-z][a-z0-9+.-]*:/i
 
   path, fragment = url.split('#', 2)
   return url if path.nil? || path.empty?
 
-  target = (rdoc_dir + path).cleanpath
-  return url if rdoc_pages.include?(target.to_s)
+  target = (rdoc_dir + path).cleanpath.to_s
+  guide = guides_by_source[target]
+  target = guide.target_path if guide
 
   fragment ? "/#{target}##{fragment}" : "/#{target}"
 end
@@ -41,12 +58,13 @@ def replace_site_header(html)
   end
 end
 
-def make_guide(html, rdoc_page, rdoc_pages)
-  rdoc_dir = Pathname.new(rdoc_page).dirname
+def make_guide(guide, guides_by_source)
+  html = File.read(guide.source_path)
+  rdoc_dir = Pathname.new(guide.source_path).dirname
 
   # update relative links
   html = html.gsub(/\b(href|src)=('|")([^'"]*)\2/) do
-    "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir, rdoc_pages)}#{$2}"
+    "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir, guides_by_source)}#{$2}"
   end
 
   # Replace rdoc stylesheet with the website's
@@ -63,25 +81,14 @@ def make_guide(html, rdoc_page, rdoc_pages)
   replace_site_header(html)
 end
 
-Dir.chdir(File.join(ROOT, 'www/public'))
-abort "www/public/#{RDOC_FILE_DIR} does not exist, run rake website_rdoc first" unless File.directory?(RDOC_FILE_DIR)
 
-sources = ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort]
+guides = Guide.all
 
-guides = sources.to_h do |source|
-  guide = source.sub(/\.rdoc\z/, '_rdoc.html')
-  rdoc_page = File.join(RDOC_FILE_DIR, guide)
-  abort "#{rdoc_page} does not exist, so rdoc did not generate a page for #{source}" unless File.file?(rdoc_page)
-  [guide, rdoc_page]
-end
+guides_by_source = guides.to_h{|guide| [guide.source_path, guide]}
 
-rdoc_pages = Set.new(guides.values)
-
-FileUtils.rm_rf(guides.keys.map{|guide| guide.split('/').first}.uniq)
-
-guides.each do |guide, rdoc_page|
-  FileUtils.mkdir_p(File.dirname(guide))
-  File.open(guide, 'wb'){|f| f.write(make_guide(File.read(rdoc_page), rdoc_page, rdoc_pages))}
+guides.each do |guide|
+  FileUtils.mkdir_p(File.dirname(guide.target_path))
+  File.open(guide.target_path, 'wb'){|f| f.write(make_guide(guide, guides_by_source))}
 end
 
 puts "Generated #{guides.length} guides"
