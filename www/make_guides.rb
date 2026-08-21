@@ -10,28 +10,7 @@ ROOT = File.expand_path('..', File.dirname(File.absolute_path(__FILE__)))
 RDOC_FILE_DIR = 'rdoc/files'
 STYLESHEETS = %w'/css/application.css /css/rdoc.css'.freeze
 
-def sources
-  ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort]
-end
-
-
-
-# The relative urls a website page links to.
-def linked_urls(website_page)
-  File.read(website_page).scan(/(?:href|src)="([^"#]+)/).flatten.uniq.reject do |url|
-    url.start_with?('/', '..') || url =~ %r{\A[a-z][a-z0-9+.-]*:}i
-  end
-end
-
-# Warn about anything the website links to that does not exist, so that a page rdoc
-# did not generate under the name the website expects does not go unnoticed.
-def check_links(pages)
-  pages.flat_map{|page| linked_urls(page)}.uniq.sort.each do |url|
-    warn "Warning: #{url} is linked from the website but does not exist" unless File.exist?(url)
-  end
-end
-
-def guide_url(url, rdoc_dir, rdoc_pages)
+def update_relative_link(url, rdoc_dir, rdoc_pages)
   return url if url.empty? || url.start_with?('#', '/') || url =~ /\A[a-z][a-z0-9+.-]*:/i
 
   path, fragment = url.split('#', 2)
@@ -65,8 +44,9 @@ end
 def make_guide(html, rdoc_page, rdoc_pages)
   rdoc_dir = Pathname.new(rdoc_page).dirname
 
+  # update relative links
   html = html.gsub(/\b(href|src)=('|")([^'"]*)\2/) do
-    "#{$1}=#{$2}#{guide_url($3, rdoc_dir, rdoc_pages)}#{$2}"
+    "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir, rdoc_pages)}#{$2}"
   end
 
   # Replace rdoc stylesheet with the website's
@@ -84,10 +64,9 @@ def make_guide(html, rdoc_page, rdoc_pages)
 end
 
 Dir.chdir(File.join(ROOT, 'www/public'))
-
-pages = Dir['../pages/*.html.erb'].map{|page| File.basename(page, '.erb')}.select{|page| File.file?(page)}
-abort "No website pages in www/public, run www/make_www.rb first" if pages.empty?
 abort "www/public/#{RDOC_FILE_DIR} does not exist, run rake website_rdoc first" unless File.directory?(RDOC_FILE_DIR)
+
+sources = ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort]
 
 guides = sources.to_h do |source|
   guide = source.sub(/\.rdoc\z/, '_rdoc.html')
@@ -106,4 +85,3 @@ guides.each do |guide, rdoc_page|
 end
 
 puts "Generated #{guides.length} guides"
-check_links(pages)
