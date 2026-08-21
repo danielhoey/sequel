@@ -52,7 +52,7 @@ task :rdoc do
 end
 
 desc "Generate all rdoc for Sequel website"
-task :website_rdoc=>[:website_rdoc_main, :website_rdoc_adapters, :website_rdoc_plugins, :website_rdoc_styled]
+task :website_rdoc=>[:website_rdoc_main, :website_rdoc_adapters, :website_rdoc_plugins, :website_guides]
 
 desc "Generate rdoc for core/model for Sequel website"
 task :website_rdoc_main do
@@ -82,9 +82,9 @@ task :website_rdoc_plugins do
   )
 end
 
-desc "Generate copies of the rdoc pages linked from the website, styled to match it"
+desc "Generate the guides for the website from the rdoc pages"
 task :website_guides=>:website do
-  sh %{#{FileUtils::RUBY} www/style_rdoc.rb}
+  sh %{#{FileUtils::RUBY} www/make_guides.rb}
 end
 
 ### Specs
