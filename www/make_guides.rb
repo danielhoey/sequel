@@ -13,10 +13,6 @@ Dir.chdir(File.join(ROOT, 'www/public'))
 class Guide
   attr_reader :rdoc_path, :source_path, :target_path
 
-  def self.all
-    ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort].map{|path| new(path)}
-  end
-
   def initialize(rdoc_path)
     @rdoc_path = rdoc_path
     @source_path = File.join(RDOC_FILE_DIR, rdoc_path.sub(/\.rdoc\z/, '_rdoc.html'))
@@ -26,69 +22,78 @@ class Guide
   end
 end
 
-def update_relative_link(url, rdoc_dir, guides_by_source)
-  return url if url.empty? || url.start_with?('#', '/') || url =~ /\A[a-z][a-z0-9+.-]*:/i
-
-  path, fragment = url.split('#', 2)
-  return url if path.nil? || path.empty?
-
-  target = (rdoc_dir + path).cleanpath.to_s
-  guide = guides_by_source[target]
-  target = guide.target_path if guide
-
-  fragment ? "/#{target}##{fragment}" : "/#{target}"
-end
-
-def site_header
-  @site_header ||= File.read(File.join(ROOT, 'www/header.html'))
-end
-
-def replace_site_header(html)
-  html = html.sub(/<body[^>]*>\n?/) do |body|
-    "#{body}#{site_header}<main class='main'>\n<div class='main__container'>\n"
+class Guides
+  def initialize(source_files)
+    @guides = source_files.map{|path| Guide.new(path)}
+    @guides_by_source = @guides.to_h{|guide| [guide.source_path, guide]}
   end
 
-  html = html.sub(%r{<div class='header'>.*?(?=<div id='content'>)}m, '')
+  def make
+    @guides.each do |guide|
+      FileUtils.mkdir_p(File.dirname(guide.target_path))
+      File.open(guide.target_path, 'wb'){|f| f.write(make_guide(guide))}
+    end
 
-  close = "</div>\n</main>\n"
-  if html.include?("<div id='footer'>")
-    html.sub("<div id='footer'>", "#{close}<div id='footer'>")
-  else
-    html.sub('</body>', "#{close}</body>")
+    puts "Generated #{@guides.length} guides"
+  end
+
+  private
+
+  def make_guide(guide)
+    html = File.read(guide.source_path)
+    rdoc_dir = Pathname.new(guide.source_path).dirname
+
+    # update relative links
+    html = html.gsub(/\b(href|src)=('|")([^'"]*)\2/) do
+      "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir)}#{$2}"
+    end
+
+    # Replace rdoc stylesheet with the website's
+    html = html.sub(%r{<link[^>]+href=('|")[^'"]*css/style\.css\1[^>]*>}) do
+      STYLESHEETS.map do |stylesheet|
+        "<link href='#{stylesheet}' media='screen' rel='stylesheet' type='text/css'>"
+      end.join("\n")
+    end
+
+    # application.css styles the page through these classes.
+    html = html.sub(/<html\b/, "<html class='html'")
+    html = html.sub(/<body class='([^']*)'/){"<body class='#{$1} body'"}
+
+    replace_site_header(html)
+  end
+
+  def update_relative_link(url, rdoc_dir)
+    return url if url.empty? || url.start_with?('#', '/') || url =~ /\A[a-z][a-z0-9+.-]*:/i
+
+    path, fragment = url.split('#', 2)
+    return url if path.nil? || path.empty?
+
+    target = (rdoc_dir + path).cleanpath.to_s
+    guide = @guides_by_source[target]
+    target = guide.target_path if guide
+
+    fragment ? "/#{target}##{fragment}" : "/#{target}"
+  end
+
+  def site_header
+    @site_header ||= File.read(File.join(ROOT, 'www/header.html'))
+  end
+
+  def replace_site_header(html)
+    html = html.sub(/<body[^>]*>\n?/) do |body|
+      "#{body}#{site_header}<main class='main'>\n<div class='main__container'>\n"
+    end
+
+    html = html.sub(%r{<div class='header'>.*?(?=<div id='content'>)}m, '')
+
+    close = "</div>\n</main>\n"
+    if html.include?("<div id='footer'>")
+      html.sub("<div id='footer'>", "#{close}<div id='footer'>")
+    else
+      html.sub('</body>', "#{close}</body>")
+    end
   end
 end
 
-def make_guide(guide, guides_by_source)
-  html = File.read(guide.source_path)
-  rdoc_dir = Pathname.new(guide.source_path).dirname
-
-  # update relative links
-  html = html.gsub(/\b(href|src)=('|")([^'"]*)\2/) do
-    "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir, guides_by_source)}#{$2}"
-  end
-
-  # Replace rdoc stylesheet with the website's
-  html = html.sub(%r{<link[^>]+href=('|")[^'"]*css/style\.css\1[^>]*>}) do
-    STYLESHEETS.map do |stylesheet|
-      "<link href='#{stylesheet}' media='screen' rel='stylesheet' type='text/css'>"
-    end.join("\n")
-  end
-
-  # application.css styles the page through these classes.
-  html = html.sub(/<html\b/, "<html class='html'")
-  html = html.sub(/<body class='([^']*)'/){"<body class='#{$1} body'"}
-
-  replace_site_header(html)
-end
-
-
-guides = Guide.all
-
-guides_by_source = guides.to_h{|guide| [guide.source_path, guide]}
-
-guides.each do |guide|
-  FileUtils.mkdir_p(File.dirname(guide.target_path))
-  File.open(guide.target_path, 'wb'){|f| f.write(make_guide(guide, guides_by_source))}
-end
-
-puts "Generated #{guides.length} guides"
+source_files = ['README.rdoc', *Dir.glob('doc/*.rdoc', base: ROOT).sort]
+Guides.new(source_files).make
