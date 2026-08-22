@@ -37,10 +37,7 @@ def self.rdoc_task(rdoc_dir, main, files)
 
   FileUtils.rm_rf(rdoc_dir)
 
-  # rdoc 7.1 changed heading anchors from label- ids to slugs, which would break every
-  # existing link into a heading, and rdoc 8 renames the --main page to index.html,
-  # which the guides are copied from.  The website is generated with rdoc 7.0.
-  gem 'rdoc', '~> 7.0.0'
+  gem 'rdoc', '~> 7.0.0' # rdoc 7.1+ breaks the website_guides task
   require "rdoc"
   RDoc::RDoc.new.document(rdoc_opts + files)
 end
