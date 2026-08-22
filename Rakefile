@@ -18,7 +18,7 @@ end
 ### Website
 
 desc "Make local version of website"
-task :website do
+task :website=>:website_guides do
   sh %{#{FileUtils::RUBY} www/make_www.rb}
 end
 
@@ -108,7 +108,7 @@ task :format_guides=>:copy_guides do
 end
 
 desc "Generate the guides for the website from the rdoc pages"
-task :website_guides=>[:website, :copy_guides, :format_guides]
+task :website_guides=>[:copy_guides, :format_guides]
 
 ### Specs
 
