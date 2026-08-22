@@ -102,11 +102,9 @@ end
 
 desc "Format the copied guides to match the website"
 task :format_guides=>:copy_guides do
-  require_relative 'www/format_guides'
-  formatter = FormatGuides.new(GUIDE_DIR, RDOC_GUIDE_DIR)
-  guides = Dir[File.join(GUIDE_DIR, '*.html')].sort
-  guides.each{|guide| formatter.format(guide)}
-  puts "Formatted #{guides.length} guides"
+  require_relative 'www/guide_formatter'
+  formatter = GuideFormatter.new(GUIDE_DIR, RDOC_GUIDE_DIR)
+  Dir[File.join(GUIDE_DIR, '*.html')].each{|guide| formatter.format(guide)}
 end
 
 desc "Generate the guides for the website from the rdoc pages"

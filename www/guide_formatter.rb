@@ -2,8 +2,7 @@
 # them the website's header and stylesheets in place of rdoc's.
 # All paths are relative to the directory containing the Rakefile.
 
-class FormatGuides
-  PUBLIC_DIR = 'www/public'
+class GuideFormatter
   HEADER_FILE = 'www/header.html'
   STYLESHEETS = %w'/css/application.css /css/rdoc.css'.freeze
 
@@ -12,6 +11,7 @@ class FormatGuides
   def initialize(guide_dir, rdoc_guide_dir)
     @guide_dir = guide_dir
     @rdoc_guide_dir = rdoc_guide_dir
+    @public_dir = File.dirname(guide_dir)
     @site_header = File.read(HEADER_FILE)
     @guides = Dir[File.join(guide_dir, '*.html')].map{|guide| File.basename(guide)}
   end
@@ -20,13 +20,14 @@ class FormatGuides
   def format(guide)
     html = format_guide(File.read(guide), rdoc_dir(guide))
     File.open(guide, 'wb'){|f| f.write(html)}
+    puts "Reformatted #{guide}"
   end
 
   private
 
   # The url the website serves the given file or directory at.
   def url(path)
-    path.sub(/\A#{PUBLIC_DIR}/, '')
+    path.sub(/\A#{@public_dir}/, '')
   end
 
   def rdoc_dir(guide)
