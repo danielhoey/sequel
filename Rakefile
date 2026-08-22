@@ -37,6 +37,10 @@ def self.rdoc_task(rdoc_dir, main, files)
 
   FileUtils.rm_rf(rdoc_dir)
 
+  # rdoc 7.1 changed heading anchors from label- ids to slugs, which would break every
+  # existing link into a heading, and rdoc 8 renames the --main page to index.html,
+  # which the guides are copied from.  The website is generated with rdoc 7.0.
+  gem 'rdoc', '~> 7.0.0'
   require "rdoc"
   RDoc::RDoc.new.document(rdoc_opts + files)
 end
@@ -82,10 +86,26 @@ task :website_rdoc_plugins do
   )
 end
 
-desc "Generate the guides for the website from the rdoc pages"
-task :website_guides=>:website do
-  sh %{#{FileUtils::RUBY} www/make_guides.rb}
+GUIDE_SOURCES = ['README.rdoc'] + Dir['doc/*.rdoc'].sort
+GUIDE_DIR = 'www/public/doc'
+RDOC_GUIDE_DIR = 'www/public/rdoc/files'
+
+desc "Copy the rdoc pages for the guides into www/public/doc"
+task :copy_guides=>:website_rdoc_main do
+  mkdir_p GUIDE_DIR
+  GUIDE_SOURCES.each do |source|
+    cp File.join(RDOC_GUIDE_DIR, source.sub(/\.rdoc\z/, '_rdoc.html')),
+       File.join(GUIDE_DIR, File.basename(source, '.rdoc') + '.html')
+  end
 end
+
+desc "Format the copied guides to match the website"
+task :format_guides=>:copy_guides do
+  sh %{#{FileUtils::RUBY} www/format_guides.rb}
+end
+
+desc "Generate the guides for the website from the rdoc pages"
+task :website_guides=>[:website, :copy_guides, :format_guides]
 
 ### Specs
 
