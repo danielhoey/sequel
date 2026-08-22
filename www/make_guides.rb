@@ -17,15 +17,15 @@ class Guide
     @rdoc_path = rdoc_path
     @source_path = File.join(RDOC_FILE_DIR, rdoc_path.sub(/\.rdoc\z/, '_rdoc.html'))
     @target_path = rdoc_path.sub(/\.rdoc\z/, '.html')
-
+    p [@rdoc_path, @source_path, @target_path]
     raise "#{@source_path} does not exist, so rdoc did not generate a page for #{@rdoc_path}" unless File.file?(@source_path)
   end
 end
 
 class Guides
   def initialize(source_files)
+    @rdoc_dir = Pathname.new(RDOC_FILE_DIR)
     @guides = source_files.map{|path| Guide.new(path)}
-    @guides_by_source = @guides.to_h{|guide| [guide.source_path, guide]}
   end
 
   def make
@@ -39,13 +39,16 @@ class Guides
 
   private
 
+  def find_guide(source)
+    @guides.find{|g| g.source_path == source}
+  end
+
   def make_guide(guide)
     html = File.read(guide.source_path)
-    rdoc_dir = Pathname.new(guide.source_path).dirname
 
     # update relative links
     html = html.gsub(/\b(href|src)=('|")([^'"]*)\2/) do
-      "#{$1}=#{$2}#{update_relative_link($3, rdoc_dir)}#{$2}"
+      "#{$1}=#{$2}#{update_relative_link($3)}#{$2}"
     end
 
     # Replace rdoc stylesheet with the website's
@@ -62,14 +65,14 @@ class Guides
     replace_site_header(html)
   end
 
-  def update_relative_link(url, rdoc_dir)
+  def update_relative_link(url)
     return url if url.empty? || url.start_with?('#', '/') || url =~ /\A[a-z][a-z0-9+.-]*:/i
 
     path, fragment = url.split('#', 2)
     return url if path.nil? || path.empty?
 
-    target = (rdoc_dir + path).cleanpath.to_s
-    guide = @guides_by_source[target]
+    target = (@rdoc_dir + path).cleanpath.to_s
+    guide = find_guide(target)
     target = guide.target_path if guide
 
     fragment ? "/#{target}##{fragment}" : "/#{target}"
