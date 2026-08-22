@@ -89,6 +89,10 @@ RDOC_GUIDE_DIR = 'www/public/rdoc/files'
 
 desc "Copy the rdoc pages for the guides into www/public/doc"
 task :copy_guides=>:website_rdoc_main do
+  unless File.directory?(RDOC_GUIDE_DIR)
+    raise "#{RDOC_GUIDE_DIR} does not exist. The guides need rdoc generated with the hanna formatter, install the hanna gem and run the website_rdoc_main task again."
+  end
+
   mkdir_p GUIDE_DIR
   GUIDE_SOURCES.each do |source|
     cp File.join(RDOC_GUIDE_DIR, source.sub(/\.rdoc\z/, '_rdoc.html')),
@@ -98,7 +102,11 @@ end
 
 desc "Format the copied guides to match the website"
 task :format_guides=>:copy_guides do
-  sh %{#{FileUtils::RUBY} www/format_guides.rb}
+  require_relative 'www/format_guides'
+  formatter = FormatGuides.new(GUIDE_DIR, RDOC_GUIDE_DIR)
+  guides = Dir[File.join(GUIDE_DIR, '*.html')].sort
+  guides.each{|guide| formatter.format(guide)}
+  puts "Formatted #{guides.length} guides"
 end
 
 desc "Generate the guides for the website from the rdoc pages"
